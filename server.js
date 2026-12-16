@@ -82,7 +82,6 @@ app.use("/api/apps", applicationRoutes);
 app.use("/api/staff", staffRoutes);
 app.use("/api/departments", departmentRoutes);
 
-
 // Start server
 async function startServer() {
   try {
@@ -93,7 +92,24 @@ async function startServer() {
     await SuperAdmin.createTable();
     console.log("Super Admin table initialized.");
 
-    // Department and staff tables
+    // 1. Applications
+    await pool.query(`
+    CREATE TABLE IF NOT EXISTS applications (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      slug VARCHAR(100) NOT NULL UNIQUE,
+      name VARCHAR(150) NOT NULL,
+      category VARCHAR(100) DEFAULT 'Other',
+      icon VARCHAR(100) DEFAULT 'app-window',
+      type VARCHAR(30) NOT NULL DEFAULT 'external',
+      url TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+    // 2. Departments
     await pool.query(`
       CREATE TABLE IF NOT EXISTS departments (
         id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -110,6 +126,7 @@ async function startServer() {
         ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
     `);
 
+    // 3. Staff
     await pool.query(`
       CREATE TABLE IF NOT EXISTS staff (
         id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -123,11 +140,6 @@ async function startServer() {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
-    `);
-
-    await pool.query(`
-      CREATE INDEX IF NOT EXISTS idx_staff_department
-      ON staff(department_id);
     `);
 
     // Initial departments
@@ -145,7 +157,50 @@ async function startServer() {
       ON CONFLICT (slug) DO NOTHING;
     `);
 
-    console.log("Departments and Staff tables initialized.");
+    // 4. Department Applications table
+    await pool.query(`
+    CREATE TABLE IF NOT EXISTS department_applications (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      department_id BIGINT NOT NULL
+        REFERENCES departments(id) ON DELETE CASCADE,
+      application_id BIGINT NOT NULL
+        REFERENCES applications(id) ON DELETE CASCADE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+    // 5. User Applications table
+    await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_applications (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      user_id BIGINT NOT NULL
+        REFERENCES staff(id) ON DELETE CASCADE,
+      application_id BIGINT NOT NULL
+        REFERENCES applications(id) ON DELETE CASCADE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS idx_staff_department
+      ON staff(department_id);
+
+      CREATE INDEX IF NOT EXISTS idx_department_applications_department
+      ON department_applications(department_id);
+
+      CREATE INDEX IF NOT EXISTS idx_department_applications_application
+      ON department_applications(application_id);
+
+      CREATE INDEX IF NOT EXISTS idx_user_applications_user
+      ON user_applications(user_id);
+
+      CREATE INDEX IF NOT EXISTS idx_user_applications_application
+      ON user_applications(application_id);
+  `);
+
+    console.log("All database tables and indexes initialized successfully.");
 
     // Ensure initial Super Admin exists
     const mobile = normalizeMobile(process.env.SUPER_ADMIN_MOBILE);
