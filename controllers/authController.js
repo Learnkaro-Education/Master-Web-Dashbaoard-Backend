@@ -41,13 +41,21 @@ function setSession(res, account, role) {
     { expiresIn: "1d" }
   );
 
-  res.cookie("master_admin_token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 24 * 60 * 60 * 1000,
-    path: "/",
-  });
+  // res.cookie("master_admin_token", token, {
+  //   httpOnly: true,
+  //   secure: process.env.NODE_ENV === "production",
+  //   sameSite: "lax",
+  //   maxAge: 24 * 60 * 60 * 1000,
+  //   path: "/",
+  // });
+
+res.cookie("master_admin_token", token, {
+  httpOnly: true,
+  secure: true,
+  sameSite: "none",
+  maxAge: 24 * 60 * 60 * 1000,
+  path: "/",
+});
 }
 
 exports.sendOTP = async (req, res) => {
