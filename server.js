@@ -109,6 +109,12 @@ async function startServer() {
     );
   `);
 
+    await pool.query(`
+      ALTER TABLE applications
+        ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS created_by BIGINT;
+    `);
+
     // 2. Departments
     await pool.query(`
       CREATE TABLE IF NOT EXISTS departments (

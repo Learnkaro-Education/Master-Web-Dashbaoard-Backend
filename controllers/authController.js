@@ -41,18 +41,12 @@ function setSession(res, account, role) {
     { expiresIn: "1d" }
   );
 
-  // res.cookie("master_admin_token", token, {
-  //   httpOnly: true,
-  //   secure: process.env.NODE_ENV === "production",
-  //   sameSite: "lax",
-  //   maxAge: 24 * 60 * 60 * 1000,
-  //   path: "/",
-  // });
+  const isProduction = process.env.NODE_ENV === "production";
 
   res.cookie("master_admin_token", token, {
     httpOnly: true,
-    secure: true,
-    sameSite: "none",
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
     maxAge: 24 * 60 * 60 * 1000,
     path: "/",
   });
@@ -172,10 +166,12 @@ exports.getMe = async (req, res) => {
 };
 
 exports.logout = (req, res) => {
+  const isProduction = process.env.NODE_ENV === "production";
+
   res.clearCookie("master_admin_token", {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
     path: "/",
   });
 
