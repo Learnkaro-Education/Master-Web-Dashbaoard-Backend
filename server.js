@@ -172,9 +172,24 @@ async function startServer() {
       application_id BIGINT NOT NULL
         REFERENCES applications(id) ON DELETE CASCADE,
       sort_order INTEGER NOT NULL DEFAULT 0,
-      assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (department_id, application_id)
     );
   `);
+
+    // Dedupe + unique index for DBs created before the UNIQUE constraint
+    // (required for ON CONFLICT (department_id, application_id) in Application.assignDepartments)
+    await pool.query(`
+      DELETE FROM department_applications a
+      USING department_applications b
+      WHERE a.id > b.id
+        AND a.department_id = b.department_id
+        AND a.application_id = b.application_id;
+    `);
+    await pool.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_department_applications_dept_app
+      ON department_applications(department_id, application_id);
+    `);
 
     // 5. User Applications table
     await pool.query(`

@@ -217,6 +217,14 @@ const Application = {
 
         return result.rows;
     },
+
+    async getAllDepartmentIds() {
+        const result = await pool.query(
+            `SELECT id FROM departments ORDER BY name ASC`
+        );
+
+        return result.rows.map((row) => Number(row.id));
+    },
 };
 
 module.exports = Application;

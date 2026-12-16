@@ -274,13 +274,14 @@ exports.assignDepartments = async (req, res) => {
     }
 
     const uniqueIds = [...new Set(departmentIds.map(Number))];
-    const departments = await Application.getAllDepartments();
-    const validIds = new Set(departments.map((d) => Number(d.id)));
+    // Validate against ALL departments (not just active) so an inactive dept
+    // already assigned to the app can still be kept/resaved.
+    const validIds = new Set(await Application.getAllDepartmentIds());
 
     if (uniqueIds.some((id) => !validIds.has(id))) {
       return res.status(400).json({
         success: false,
-        message: "One or more departments are invalid or inactive.",
+        message: "One or more department IDs are invalid.",
       });
     }
 
