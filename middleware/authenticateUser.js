@@ -37,6 +37,7 @@ module.exports = async (req, res, next) => {
             mobile: account.mobile,
             department_id: account.department_id || null,
             department_name: account.department_name || null,
+            permissions: account.permissions || {},
         };
 
         // Compatibility for existing controllers using req.admin.

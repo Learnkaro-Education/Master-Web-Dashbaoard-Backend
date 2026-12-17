@@ -143,9 +143,16 @@ async function startServer() {
           REFERENCES departments(id) ON DELETE SET NULL,
         role VARCHAR(50) NOT NULL DEFAULT 'employee',
         is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        permissions JSONB NOT NULL DEFAULT '{}'::jsonb,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+    `);
+
+    // Add permissions column if not exists (for existing databases)
+    await pool.query(`
+      ALTER TABLE staff
+        ADD COLUMN IF NOT EXISTS permissions JSONB NOT NULL DEFAULT '{}'::jsonb;
     `);
 
     // Initial departments

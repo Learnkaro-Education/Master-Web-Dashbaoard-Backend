@@ -11,6 +11,7 @@ const Staff = {
           s.department_id,
           s.role,
           s.is_active,
+          s.permissions,
           d.name AS department_name,
           d.slug AS department_slug
        FROM staff s
@@ -35,6 +36,7 @@ const Staff = {
           s.department_id,
           s.role,
           s.is_active,
+          s.permissions,
           d.name AS department_name,
           d.slug AS department_slug
        FROM staff s
@@ -54,13 +56,14 @@ const Staff = {
     email = null,
     department_id = null,
     role = "employee",
+    permissions = {},
   }) {
     const result = await pool.query(
       `INSERT INTO staff
-       (full_name, mobile, email, department_id, role)
-       VALUES ($1, $2, $3, $4, $5)
+       (full_name, mobile, email, department_id, role, permissions)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [full_name, mobile, email, department_id, role]
+      [full_name, mobile, email, department_id, role, JSON.stringify(permissions)]
     );
 
     return result.rows[0];
@@ -76,6 +79,7 @@ const Staff = {
           s.department_id,
           s.role,
           s.is_active,
+          s.permissions,
           s.created_at,
           d.name AS department_name
        FROM staff s
@@ -126,6 +130,18 @@ const Staff = {
        WHERE id = $5
        RETURNING *`,
       [full_name, mobile, email, department_id, id]
+    );
+
+    return result.rows[0] || null;
+  },
+
+  async updatePermissions(id, permissions) {
+    const result = await pool.query(
+      `UPDATE staff
+       SET permissions = $1, updated_at = NOW()
+       WHERE id = $2
+       RETURNING *`,
+      [JSON.stringify(permissions), id]
     );
 
     return result.rows[0] || null;

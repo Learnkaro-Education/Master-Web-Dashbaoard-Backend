@@ -43,13 +43,19 @@ function setSession(res, account, role) {
 
   const isProduction = process.env.NODE_ENV === "production";
 
-  res.cookie("master_admin_token", token, {
+  const cookieOptions = {
     httpOnly: true,
     secure: isProduction,
     sameSite: isProduction ? "none" : "lax",
     maxAge: 24 * 60 * 60 * 1000,
     path: "/",
-  });
+  };
+
+  if (!isProduction) {
+    cookieOptions.domain = undefined;
+  }
+
+  res.cookie("master_admin_token", token, cookieOptions);
 }
 
 exports.sendOTP = async (req, res) => {
@@ -168,12 +174,18 @@ exports.getMe = async (req, res) => {
 exports.logout = (req, res) => {
   const isProduction = process.env.NODE_ENV === "production";
 
-  res.clearCookie("master_admin_token", {
+  const cookieOptions = {
     httpOnly: true,
     secure: isProduction,
     sameSite: isProduction ? "none" : "lax",
     path: "/",
-  });
+  };
+
+  if (!isProduction) {
+    cookieOptions.domain = undefined;
+  }
+
+  res.clearCookie("master_admin_token", cookieOptions);
 
   return res.json({
     success: true,

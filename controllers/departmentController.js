@@ -127,12 +127,15 @@ exports.updateDepartment = async (req, res) => {
       });
     }
 
+    // Default is_active to true if not provided (maintains existing behavior)
+    const activeValue = typeof is_active === "boolean" ? is_active : true;
+
     const result = await pool.query(
       `UPDATE departments
        SET name = $1, slug = $2, is_active = $3, updated_at = NOW()
        WHERE id = $4
        RETURNING id, name, slug, is_active, created_at, updated_at`,
-      [name.trim(), slug.trim().toLowerCase(), is_active, id]
+      [name.trim(), slug.trim().toLowerCase(), activeValue, id]
     );
 
     res.json({

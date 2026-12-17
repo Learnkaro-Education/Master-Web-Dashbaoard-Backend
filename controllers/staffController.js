@@ -254,3 +254,58 @@ exports.updateStatus = async (req, res) => {
     });
   }
 };
+
+exports.updatePermissions = async (req, res) => {
+  try {
+    const staffId = Number(req.params.id);
+    const permissions = req.body.permissions || {};
+
+    if (!Number.isSafeInteger(staffId) || staffId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid staff ID.",
+      });
+    }
+
+    // Validate permissions structure
+    const validResources = ["staff", "applications", "departments"];
+    const validActions = ["read", "create", "update", "delete", "manage"];
+
+    for (const [key, value] of Object.entries(permissions)) {
+      const [resource, action] = key.split(".");
+      if (!validResources.includes(resource) || !validActions.includes(action)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid permission key: ${key}. Valid format: resource.action (e.g., staff.read, applications.manage)`,
+        });
+      }
+      if (typeof value !== "boolean") {
+        return res.status(400).json({
+          success: false,
+          message: `Permission value must be boolean for ${key}.`,
+        });
+      }
+    }
+
+    const staff = await Staff.updatePermissions(staffId, permissions);
+
+    if (!staff) {
+      return res.status(404).json({
+        success: false,
+        message: "Employee not found.",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Employee permissions updated.",
+      staff,
+    });
+  } catch (error) {
+    console.error("Update staff permissions:", error);
+    res.status(500).json({
+      success: false,
+      message: "Unable to update employee permissions.",
+    });
+  }
+};
