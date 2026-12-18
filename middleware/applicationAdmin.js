@@ -8,7 +8,7 @@ module.exports = function requireApplicationAdmin(req, res, next) {
 
   const allowed =
     req.admin.role === "super_admin" ||
-    req.admin.permissions?.includes("applications.manage");
+    req.admin.permissions?.["applications.update"] === true;
 
   if (!allowed) {
     return res.status(403).json({

@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const SuperAdmin = require("../models/SuperAdmin");
+const { allPermissions } = require("../utils/permissions");
 
 module.exports = async (req, res, next) => {
   try {
@@ -35,7 +36,7 @@ module.exports = async (req, res, next) => {
       id: admin.id,
       mobile: admin.mobile,
       role: admin.role,
-      permissions: ["applications.manage", "departments.manage"],
+      permissions: allPermissions(true),
     };
 
     next();

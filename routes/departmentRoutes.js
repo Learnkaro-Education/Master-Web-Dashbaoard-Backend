@@ -3,7 +3,7 @@ const router = express.Router();
 
 const superAdminAuth = require("../middleware/superAdminAuth");
 const authenticateUser = require("../middleware/authenticateUser");
-const { canRead, canCreate, canUpdate, canDelete, canManage } = require("../middleware/permissionCheck");
+const { canRead, canCreate, canUpdate, canDelete } = require("../middleware/permissionCheck");
 const controller = require("../controllers/departmentController");
 
 // Allow all authenticated users (super_admin and employee) to read departments

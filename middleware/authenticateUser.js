@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const SuperAdmin = require("../models/SuperAdmin");
 const Staff = require("../models/Staff");
+const { allPermissions, normalizePermissions } = require("../utils/permissions");
 
 module.exports = async (req, res, next) => {
     try {
@@ -37,7 +38,10 @@ module.exports = async (req, res, next) => {
             mobile: account.mobile,
             department_id: account.department_id || null,
             department_name: account.department_name || null,
-            permissions: account.permissions || {},
+            permissions:
+                decoded.role === "super_admin"
+                    ? allPermissions(true)
+                    : normalizePermissions(account.permissions),
         };
 
         // Compatibility for existing controllers using req.admin.

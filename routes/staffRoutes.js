@@ -2,7 +2,8 @@ const express = require("express");
 const router = express.Router();
 
 const authenticateUser = require("../middleware/authenticateUser");
-const { canRead, canCreate, canUpdate, canDelete, canManage } = require("../middleware/permissionCheck");
+const superAdminAuth = require("../middleware/superAdminAuth");
+const { canRead, canCreate, canUpdate, canDelete } = require("../middleware/permissionCheck");
 const controller = require("../controllers/staffController");
 
 // All authenticated users with appropriate permissions
@@ -12,6 +13,7 @@ router.put("/:id", authenticateUser, canUpdate("staff"), controller.updateStaff)
 router.patch("/:id/department", authenticateUser, canUpdate("staff"), controller.updateDepartment);
 router.patch("/:id/status", authenticateUser, canUpdate("staff"), controller.updateStatus);
 router.delete("/:id", authenticateUser, canDelete("staff"), controller.deleteStaff);
-router.patch("/:id/permissions", authenticateUser, canManage("staff"), controller.updatePermissions);
+// Only the Super Admin can assign permissions.
+router.patch("/:id/permissions", superAdminAuth, controller.updatePermissions);
 
 module.exports = router;

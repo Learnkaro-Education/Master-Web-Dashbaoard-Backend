@@ -1,6 +1,7 @@
 
 const Staff = require("../models/Staff");
 const Application = require("../models/Application");
+const { validatePermissionPayload } = require("../utils/permissions");
 
 function normalizeMobile(value) {
   let mobile = String(value || "").replace(/\D/g, "");
@@ -15,7 +16,12 @@ function normalizeMobile(value) {
 
 exports.getStaff = async (req, res) => {
   try {
-    const staff = await Staff.getAll();
+    let staff = await Staff.getAll();
+
+    // Only the Super Admin sees (and can assign) other staff permissions.
+    if (req.user.role !== "super_admin") {
+      staff = staff.map(({ permissions, ...rest }) => rest);
+    }
 
     res.json({ success: true, staff });
   } catch (error) {
@@ -62,12 +68,24 @@ exports.createStaff = async (req, res) => {
       });
     }
 
+    if (req.user.role === "super_admin" && req.body.permissions) {
+      const permissionError = validatePermissionPayload(req.body.permissions);
+      if (permissionError) {
+        return res.status(400).json({ success: false, message: permissionError });
+      }
+    }
+
     const staff = await Staff.create({
       full_name,
       mobile,
       email,
       department_id: departmentId,
       role: "employee",
+      // Permissions can only be set by the Super Admin; read is always on.
+      permissions:
+        req.user.role === "super_admin" && req.body.permissions
+          ? req.body.permissions
+          : {},
     });
 
     res.status(201).json({
@@ -267,24 +285,12 @@ exports.updatePermissions = async (req, res) => {
       });
     }
 
-    // Validate permissions structure
-    const validResources = ["staff", "applications", "departments"];
-    const validActions = ["read", "create", "update", "delete", "manage"];
-
-    for (const [key, value] of Object.entries(permissions)) {
-      const [resource, action] = key.split(".");
-      if (!validResources.includes(resource) || !validActions.includes(action)) {
-        return res.status(400).json({
-          success: false,
-          message: `Invalid permission key: ${key}. Valid format: resource.action (e.g., staff.read, applications.manage)`,
-        });
-      }
-      if (typeof value !== "boolean") {
-        return res.status(400).json({
-          success: false,
-          message: `Permission value must be boolean for ${key}.`,
-        });
-      }
+    const validationError = validatePermissionPayload(permissions);
+    if (validationError) {
+      return res.status(400).json({
+        success: false,
+        message: validationError,
+      });
     }
 
     const staff = await Staff.updatePermissions(staffId, permissions);

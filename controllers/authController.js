@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const SuperAdmin = require("../models/SuperAdmin");
 const Staff = require("../models/Staff");
 const { sendOTP, verifyOTP } = require("../utils/msg91");
+const { allPermissions, normalizePermissions } = require("../utils/permissions");
 
 function normalizeMobile(value) {
   let mobile = String(value || "").replace(/\D/g, "");
@@ -148,6 +149,10 @@ exports.verifyOTP = async (req, res) => {
         full_name: account.full_name || null,
         department_id: account.department_id || null,
         department_name: account.department_name || null,
+        permissions:
+          role === "super_admin"
+            ? allPermissions(true)
+            : normalizePermissions(account.permissions),
       },
     });
   } catch (error) {

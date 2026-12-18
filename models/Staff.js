@@ -1,4 +1,10 @@
 const pool = require("../config/db");
+const { normalizePermissions } = require("../utils/permissions");
+
+function withPermissions(row) {
+  if (!row) return row;
+  return { ...row, permissions: normalizePermissions(row.permissions) };
+}
 
 const Staff = {
   async findActiveByMobile(mobile) {
@@ -23,7 +29,7 @@ const Staff = {
       [mobile]
     );
 
-    return result.rows[0] || null;
+    return withPermissions(result.rows[0]) || null;
   },
 
   async findById(id) {
@@ -47,7 +53,7 @@ const Staff = {
       [id]
     );
 
-    return result.rows[0] || null;
+    return withPermissions(result.rows[0]) || null;
   },
 
   async create({
@@ -63,10 +69,17 @@ const Staff = {
        (full_name, mobile, email, department_id, role, permissions)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [full_name, mobile, email, department_id, role, JSON.stringify(permissions)]
+      [
+        full_name,
+        mobile,
+        email,
+        department_id,
+        role,
+        JSON.stringify(normalizePermissions(permissions)),
+      ]
     );
 
-    return result.rows[0];
+    return withPermissions(result.rows[0]);
   },
 
   async getAll() {
@@ -87,7 +100,7 @@ const Staff = {
        ORDER BY s.created_at DESC`
     );
 
-    return result.rows;
+    return result.rows.map(withPermissions);
   },
 
   async updateDepartment(id, department_id) {
@@ -141,10 +154,10 @@ const Staff = {
        SET permissions = $1, updated_at = NOW()
        WHERE id = $2
        RETURNING *`,
-      [JSON.stringify(permissions), id]
+      [JSON.stringify(normalizePermissions(permissions)), id]
     );
 
-    return result.rows[0] || null;
+    return withPermissions(result.rows[0]) || null;
   },
 };
 
