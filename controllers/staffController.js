@@ -238,6 +238,20 @@ exports.deleteStaff = async (req, res) => {
   }
 };
 
+exports.getDepartmentOptions = async (req, res) => {
+  try {
+    const departments = await Application.getAllDepartments();
+
+    res.json({ success: true, departments });
+  } catch (error) {
+    console.error("Get department options:", error);
+    res.status(500).json({
+      success: false,
+      message: "Unable to load departments.",
+    });
+  }
+};
+
 exports.updateStatus = async (req, res) => {
   try {
     if (typeof req.body.is_active !== "boolean") {

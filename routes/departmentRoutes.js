@@ -14,6 +14,7 @@ router.get("/active", authenticateUser, canRead("departments"), controller.getAc
 router.post("/", authenticateUser, canCreate("departments"), controller.createDepartment);
 router.put("/:id", authenticateUser, canUpdate("departments"), controller.updateDepartment);
 router.patch("/:id/status", authenticateUser, canUpdate("departments"), controller.updateDepartmentStatus);
+router.put("/:id/status", authenticateUser, canUpdate("departments"), controller.updateDepartmentStatus);
 router.delete("/:id", authenticateUser, canDelete("departments"), controller.deleteDepartment);
 
 module.exports = router;

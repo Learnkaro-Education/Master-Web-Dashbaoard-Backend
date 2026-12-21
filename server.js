@@ -211,6 +211,24 @@ async function startServer() {
     );
   `);
 
+    // 6. Personal application order (one row per user per application).
+    // user_type keeps super admin and staff ids apart (they live in different tables).
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS user_application_order (
+        user_type VARCHAR(20) NOT NULL
+          CHECK (user_type IN ('super_admin', 'staff')),
+        user_id BIGINT NOT NULL,
+        application_id BIGINT NOT NULL
+          REFERENCES applications(id) ON DELETE CASCADE,
+        sort_order INTEGER NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (user_type, user_id, application_id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_user_application_order_user
+      ON user_application_order(user_type, user_id);
+    `);
+
     await pool.query(`
       CREATE INDEX IF NOT EXISTS idx_staff_department
       ON staff(department_id);

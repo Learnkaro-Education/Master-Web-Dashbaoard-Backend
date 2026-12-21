@@ -1,12 +1,34 @@
 const Application = require("../models/Application");
 
-const validApplication = (body) => {
+// Identifies who is asking, so each user gets (and saves) their own order.
+// Super admins and staff live in different tables, so the type is part of the key.
+const viewerOf = (req) => ({
+  type: req.user?.role === "super_admin" ? "super_admin" : "staff",
+  id: req.user?.id,
+});
+
+const validApplication = (body, maxSortOrder) => {
   const {
     slug,
     name,
     type,
     url,
+    sort_order: sortOrder,
   } = body;
+
+  // Sort order: whole number from 0 up to the total number of applications.
+  if (sortOrder !== undefined && sortOrder !== null && sortOrder !== "") {
+    const value = Number(sortOrder);
+
+    if (
+      typeof sortOrder === "boolean" ||
+      !Number.isInteger(value) ||
+      value < 0 ||
+      value > maxSortOrder
+    ) {
+      return `Sort order must be a whole number from 0 to ${maxSortOrder}.`;
+    }
+  }
 
   if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
     return "Enter a valid slug using lowercase letters, numbers and hyphens.";
@@ -36,7 +58,7 @@ const validApplication = (body) => {
 
 exports.getAllApplications = async (req, res) => {
   try {
-    const applications = await Application.getAll();
+    const applications = await Application.getAll(viewerOf(req));
 
     const result = await Promise.all(
       applications.map(async (app) => ({
@@ -71,7 +93,7 @@ exports.getMyApplications = async (req, res) => {
       });
     }
 
-    const applications = await Application.getByDepartment(departmentId);
+    const applications = await Application.getByDepartment(departmentId, viewerOf(req));
 
     res.json({
       success: true,
@@ -107,7 +129,9 @@ exports.getDepartments = async (req, res) => {
 
 exports.createApplication = async (req, res) => {
   try {
-    const validationError = validApplication(req.body);
+    // A new application raises the total by one.
+    const total = await Application.count();
+    const validationError = validApplication(req.body, total + 1);
 
     if (validationError) {
       return res.status(400).json({
@@ -116,10 +140,20 @@ exports.createApplication = async (req, res) => {
       });
     }
 
-    const application = await Application.create(
-      req.body,
+    const viewer = viewerOf(req);
+
+    // The shared default places a new app at the end for everyone;
+    // the position typed in the form is saved only for the user who typed it.
+    const created = await Application.create(
+      { ...req.body, sort_order: total },
       req.admin.id
     );
+
+    if (req.body.sort_order !== undefined && req.body.sort_order !== null && req.body.sort_order !== "") {
+      await Application.setUserPosition(viewer, created.id, Number(req.body.sort_order));
+    }
+
+    const application = await Application.getById(created.id, viewer);
 
     res.status(201).json({
       success: true,
@@ -141,7 +175,8 @@ exports.createApplication = async (req, res) => {
 
 exports.updateApplication = async (req, res) => {
   try {
-    const validationError = validApplication(req.body);
+    const total = await Application.count();
+    const validationError = validApplication(req.body, total);
 
     if (validationError) {
       return res.status(400).json({
@@ -150,17 +185,26 @@ exports.updateApplication = async (req, res) => {
       });
     }
 
-    const application = await Application.update(
+    const viewer = viewerOf(req);
+
+    const updated = await Application.update(
       req.params.id,
       req.body
     );
 
-    if (!application) {
+    if (!updated) {
       return res.status(404).json({
         success: false,
         message: "Application not found.",
       });
     }
+
+    // Only this user's own order changes; other users are not affected.
+    if (req.body.sort_order !== undefined && req.body.sort_order !== null && req.body.sort_order !== "") {
+      await Application.setUserPosition(viewer, updated.id, Number(req.body.sort_order));
+    }
+
+    const application = await Application.getById(updated.id, viewer);
 
     res.json({
       success: true,
@@ -189,17 +233,19 @@ exports.updateApplicationStatus = async (req, res) => {
       });
     }
 
-    const application = await Application.setStatus(
+    const changed = await Application.setStatus(
       req.params.id,
       req.body.is_active
     );
 
-    if (!application) {
+    if (!changed) {
       return res.status(404).json({
         success: false,
         message: "Application not found.",
       });
     }
+
+    const application = await Application.getById(changed.id, viewerOf(req));
 
     res.json({
       success: true,

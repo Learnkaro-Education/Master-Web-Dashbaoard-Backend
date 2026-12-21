@@ -18,6 +18,7 @@ router.post("/", authenticateUser, canCreate("applications"), controller.createA
 router.put("/:id", authenticateUser, canUpdate("applications"), controller.updateApplication);
 
 router.patch("/:id/status", authenticateUser, canUpdate("applications"), controller.updateApplicationStatus);
+router.put("/:id/status", authenticateUser, canUpdate("applications"), controller.updateApplicationStatus);
 router.delete("/:id", authenticateUser, canDelete("applications"), controller.deleteApplication);
 
 router.put("/:id/departments", authenticateUser, canUpdate("applications"), controller.assignDepartments);

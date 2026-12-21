@@ -1,31 +1,107 @@
 const pool = require("../config/db");
 
+// Columns returned for an application. sort_order is the VIEWER'S own position:
+// their saved personal order if they have one, otherwise the default order.
+const APP_COLUMNS = `
+  a.id, a.slug, a.name, a.category, a.icon, a.type, a.url, a.description,
+  a.is_active, a.created_by, a.created_at, a.updated_at,
+  COALESCE(uao.sort_order, a.sort_order) AS sort_order`;
+
+const personalJoin = (typeParam, idParam) => `
+  LEFT JOIN user_application_order uao
+    ON uao.application_id = a.id
+   AND uao.user_type = ${typeParam}
+   AND uao.user_id = ${idParam}`;
+
+const ORDER_BY = `ORDER BY COALESCE(uao.sort_order, a.sort_order) ASC, LOWER(a.name) ASC, a.id ASC`;
+
+// viewer = { type: "super_admin" | "staff", id }
+const viewerOrNone = (viewer) =>
+  viewer && viewer.id ? [viewer.type, viewer.id] : [null, null];
+
 const Application = {
-    async getAll() {
-        const result = await pool.query(`
-      SELECT *
-      FROM applications
-      ORDER BY sort_order ASC, id ASC
-    `);
-
-        return result.rows;
-    },
-
-    async getActive() {
-        const result = await pool.query(`
-      SELECT *
-      FROM applications
-      WHERE is_active = TRUE
-      ORDER BY sort_order ASC, id ASC
-    `);
-
-        return result.rows;
-    },
-
-    async getById(id) {
+    async getAll(viewer) {
         const result = await pool.query(
-            `SELECT * FROM applications WHERE id = $1`,
-            [id]
+            `SELECT ${APP_COLUMNS}
+       FROM applications a
+       ${personalJoin("$1", "$2")}
+       ${ORDER_BY}`,
+            viewerOrNone(viewer)
+        );
+
+        return result.rows;
+    },
+
+    async count() {
+        const result = await pool.query(`SELECT COUNT(*)::int AS total FROM applications`);
+
+        return result.rows[0].total;
+    },
+
+    async getActive(viewer) {
+        const result = await pool.query(
+            `SELECT ${APP_COLUMNS}
+       FROM applications a
+       ${personalJoin("$1", "$2")}
+       WHERE a.is_active = TRUE
+       ${ORDER_BY}`,
+            viewerOrNone(viewer)
+        );
+
+        return result.rows;
+    },
+
+    // Moves one application to a position in THIS viewer's own list.
+    // The viewer's whole list is saved as 0..n-1, so the result is exact and
+    // nobody else's order is touched.
+    async setUserPosition(viewer, applicationId, position) {
+        const client = await pool.connect();
+
+        try {
+            await client.query("BEGIN");
+
+            const current = await client.query(
+                `SELECT a.id
+         FROM applications a
+         ${personalJoin("$1", "$2")}
+         ${ORDER_BY}`,
+                [viewer.type, viewer.id]
+            );
+
+            const ids = current.rows
+                .map((row) => String(row.id))
+                .filter((id) => id !== String(applicationId));
+
+            const target = Math.max(0, Math.min(Number(position) || 0, ids.length));
+            ids.splice(target, 0, String(applicationId));
+
+            await client.query(
+                `INSERT INTO user_application_order
+           (user_type, user_id, application_id, sort_order)
+         SELECT $1, $2, x.application_id, x.position
+         FROM unnest($3::bigint[], $4::int[]) AS x(application_id, position)
+         ON CONFLICT (user_type, user_id, application_id)
+         DO UPDATE SET sort_order = EXCLUDED.sort_order, updated_at = NOW()`,
+                [viewer.type, viewer.id, ids, ids.map((_, index) => index)]
+            );
+
+            await client.query("COMMIT");
+        } catch (error) {
+            await client.query("ROLLBACK");
+            throw error;
+        } finally {
+            client.release();
+        }
+    },
+
+    async getById(id, viewer) {
+        const [type, userId] = viewerOrNone(viewer);
+        const result = await pool.query(
+            `SELECT ${APP_COLUMNS}
+       FROM applications a
+       ${personalJoin("$2", "$3")}
+       WHERE a.id = $1`,
+            [id, type, userId]
         );
 
         return result.rows[0] || null;
@@ -73,9 +149,9 @@ const Application = {
             type,
             url,
             description,
-            sort_order,
         } = data;
 
+        // sort_order is NOT updated here: the order is personal to each user.
         const result = await pool.query(
             `UPDATE applications
        SET slug = $1,
@@ -85,9 +161,8 @@ const Application = {
            type = $5,
            url = $6,
            description = $7,
-           sort_order = $8,
            updated_at = NOW()
-       WHERE id = $9
+       WHERE id = $8
        RETURNING *`,
             [
                 slug,
@@ -97,7 +172,6 @@ const Application = {
                 type || "external",
                 url || null,
                 description || null,
-                Number(sort_order) || 0,
                 id,
             ]
         );
@@ -126,21 +200,14 @@ const Application = {
         return result.rowCount > 0;
     },
 
-    async getByDepartment(departmentId) {
+    async getByDepartment(departmentId, viewer) {
+        const [type, userId] = viewerOrNone(viewer);
         const result = await pool.query(
-            `SELECT
-          a.id,
-          a.slug,
-          a.name,
-          a.category,
-          a.icon,
-          a.type,
-          a.url,
-          a.description,
-          a.sort_order
+            `SELECT ${APP_COLUMNS}
        FROM applications a
        INNER JOIN department_applications da
           ON da.application_id = a.id
+       ${personalJoin("$2", "$3")}
        WHERE da.department_id = $1
           AND a.is_active = TRUE
           AND EXISTS (
@@ -149,8 +216,8 @@ const Application = {
             WHERE d.id = da.department_id
               AND d.is_active = TRUE
         )
-       ORDER BY da.sort_order ASC, a.sort_order ASC, a.id ASC`,
-            [departmentId]
+       ${ORDER_BY}`,
+            [departmentId, type, userId]
         );
 
         return result.rows;
